@@ -2,253 +2,221 @@
 
 ![image](https://github.com/putrareddy/Abstractive-Summarizer/assets/63699729/cee9f25f-c13e-42fd-bf1b-d1bbfc160697)
 
-An end-to-end Natural Language Processing project combining transformer-based abstractive summarization, automated question generation, extractive question answering and named-entity analysis to identify and address potential factual inconsistencies in generated summaries.
-
-**L&T Techgium Hackathon 2021 | Top 100 Finalist among 3,500+ Teams**
+An end-to-end NLP project that combines abstractive text summarization with question-answer-based consistency checks to identify and refine potential factual inconsistencies in generated summaries.
 
 ## Overview
 
-Abstractive text summarization aims to generate concise representations of lengthy documents while preserving their essential information. Although transformer-based models can produce fluent summaries, they may introduce information that is inconsistent with or unsupported by the original source.
+Abstractive summarization generates concise summaries by understanding and reconstructing the meaning of source text rather than simply extracting existing sentences. However, generated summaries can omit important information or introduce details that are not adequately supported by the original document.
 
-This project explores a question-answer-based verification approach to examine the factual consistency of generated summaries.
+This project explores a multi-stage approach that combines pre-trained transformer models for summarization, question generation, and question answering. The generated summary is examined against the original article, and answer comparisons are used as a heuristic to identify potential inconsistencies.
 
-The system initially generates an abstractive summary using BART. It then generates questions from individual summary sentences using ProphetNet. A BERT-based extractive question-answering model answers these questions using both the original article and the generated summary. The extracted answers are compared to identify potential inconsistencies and support conditional corrections.
-
-Additionally, Named Entity Recognition (NER) is used to examine entity overlap between the source article and the generated summary.
-
-The project was independently designed and implemented as an end-to-end NLP proof of concept.
+The system was independently designed and implemented as an end-to-end proof of concept.
 
 ## Objectives
 
-- Generate concise and readable abstractive summaries from lengthy articles.
-- Identify potential factual inconsistencies in generated summaries.
-- Generate questions automatically from summary sentences.
-- Compare answers extracted from source documents and generated summaries.
-- Analyse named-entity consistency between original articles and summaries.
-- Explore question-answer-based verification as an additional mechanism for improving summary reliability.
+- Generate abstractive summaries from long-form articles.
+- Use question generation to derive questions from generated summaries.
+- Compare answers obtained from the original article and the generated summary.
+- Explore answer-based refinement of potentially inconsistent summary content.
+- Examine named-entity overlap as an additional exploratory consistency signal.
 
 ## System Architecture
 
-The project implements a multi-stage transformer-based NLP pipeline.
-
 ```text
-                  Input Article
+                 Input Article
                        |
                        v
-           BART Abstractive Summarization
+              BART Summarization
                        |
                        v
-                Initial Summary
+                Generated Summary
                        |
                        v
-               Sentence Segmentation
+             Sentence-level Processing
                        |
                        v
-          ProphetNet Question Generation
+             ProphetNet Question Generation
                        |
                        v
-               Generated Questions
+                Generated Questions
                        |
               +--------+--------+
               |                 |
               v                 v
-        Original Article   Initial Summary
+       Original Article   Generated Summary
               |                 |
               v                 v
-        BERT Extractive    BERT Extractive
-        Question Answering Question Answering
-              |                 |
-              v                 v
-         Source Answers    Summary Answers
+        BERT Question      BERT Question
+           Answering          Answering
               |                 |
               +--------+--------+
                        |
                        v
-             Answer Comparison
+                Answer Comparison
                        |
                        v
-          Conditional Answer Replacement
+             Conditional Refinement
                        |
                        v
-                 Refined Summary
+               Refined Summary
                        |
                        v
-             Named Entity Recognition
-                       |
-                       v
-             Entity Overlap Analysis
+           Named-Entity Overlap Analysis
 ```
 
-## Models and Methodology
+## Models and Approach
 
-### 1. BART – Abstractive Text Summarization
+The implementation uses three pre-trained transformer models, each serving a distinct role.
 
-**Pretrained Model:** `facebook/bart-large-cnn`
+| Model | Pre-trained checkpoint | Purpose |
+|---|---|---|
+| BART | `facebook/bart-large-cnn` | Generates abstractive summaries from input articles. |
+| ProphetNet | `microsoft/prophetnet-large-uncased-squad-qg` | Generates questions from sentences in the summary. |
+| BERT | `bert-large-uncased-whole-word-masking-finetuned-squad` | Extracts answers from the original article and generated summary. |
 
-BART is used to generate the initial abstractive summary from the input article.
+### 1. Abstractive Summarization
 
-The implementation uses:
+The input article is passed through the BART model to generate a concise abstractive summary.
 
-- Pretrained BART encoder-decoder architecture.
-- Hugging Face Transformers for model loading and inference.
-- Beam search with five beams.
-- Maximum generated sequence length of 100 tokens.
-- Repetition penalty and no-repeat n-gram constraints to control repetitive generation.
+### 2. Question Generation
 
-### 2. ProphetNet – Automatic Question Generation
+The generated summary is processed sentence by sentence. ProphetNet generates questions based on the information expressed in those sentences.
 
-**Pretrained Model:** `microsoft/prophetnet-large-uncased-squad-qg`
+### 3. Question Answering and Comparison
 
-ProphetNet is used to generate questions from individual sentences in the generated summary.
-
-The generated questions provide a basis for examining whether the information expressed in the summary is consistent with the original article.
-
-### 3. BERT – Extractive Question Answering
-
-**Pretrained Model:** `bert-large-uncased-whole-word-masking-finetuned-squad`
-
-BERT-based extractive question answering is applied to two contexts:
+Each generated question is evaluated against two contexts:
 
 - The original source article.
 - The generated summary.
 
-For each generated question, the system extracts answers from both contexts and compares them.
+BERT extracts an answer from each context. The extracted answers are then compared to identify potential discrepancies.
 
-Differences between the extracted answers are used to identify potentially inconsistent information. Conditional answer replacement is then applied as part of the summary refinement process.
+### 4. Conditional Summary Refinement
 
-### 4. Named Entity Recognition
+The implementation uses answer comparisons to conditionally refine summary content when discrepancies are identified. This is a heuristic refinement approach; it does not guarantee factual correctness.
 
-**Library:** spaCy  
-**Model:** `en_core_web_sm`
+### 5. Named-Entity Analysis
 
-Named Entity Recognition is used to identify entities in the source article and generated summary.
+The project also uses spaCy's `en_core_web_sm` model to identify named entities in the source article and generated summary.
 
-The implementation calculates entity overlap to examine whether entities appearing in the summary are also represented in the original article.
-
-This provides an additional exploratory measure of entity-level consistency.
+Entity overlap is calculated as an additional exploratory signal for examining whether important entities are retained during summarization. Entity overlap alone is not a measure of factual accuracy.
 
 ## Datasets
 
-The implementation uses two publicly available datasets:
+The experiments use samples from:
 
-| Dataset | Description |
-|---|---|
-| CNN/DailyMail 3.0.0 | News articles paired with human-written highlights |
-| XSum | News articles paired with concise human-written summaries |
+- **CNN/DailyMail 3.0.0** – news articles paired with human-written summaries.
+- **XSum** – news articles paired with concise, abstractive summaries.
 
-The notebook loads the training splits and processes the first 10 samples from each dataset.
-
-Reference summaries are available within the datasets for qualitative comparison with generated summaries.
-
-## Implementation Workflow
-
-1. Load pretrained transformer models and their tokenizers.
-2. Load the CNN/DailyMail and XSum datasets.
-3. Generate initial abstractive summaries using BART.
-4. Segment generated summaries into individual sentences.
-5. Generate questions from summary sentences using ProphetNet.
-6. Extract answers from the original articles using BERT.
-7. Extract answers from the generated summaries using the same BERT model.
-8. Compare extracted answers to identify potential inconsistencies.
-9. Apply conditional answer replacement to refine the generated summaries.
-10. Perform named-entity recognition on the source articles and refined summaries.
-11. Calculate entity overlap and inspect the resulting summaries.
+The notebook loads the datasets and processes the first 10 samples from each dataset as an initial proof-of-concept experiment.
 
 ## Technology Stack
 
-| Category | Technologies |
-|---|---|
-| Programming Language | Python |
-| Deep Learning | PyTorch, TensorFlow |
-| Transformer Models | BART, BERT, ProphetNet |
-| NLP Framework | Hugging Face Transformers |
-| Datasets | Hugging Face Datasets, CNN/DailyMail, XSum |
-| NLP Processing | NLTK, spaCy |
-| Data Processing | Pandas |
-| Development Environment | Jupyter Notebook, Google Colab |
+- **Programming Language:** Python
+- **Deep Learning Frameworks:** PyTorch, TensorFlow
+- **NLP and Transformer Models:** Hugging Face Transformers
+- **Datasets:** Hugging Face Datasets
+- **Text Processing:** NLTK, spaCy
+- **Data Handling:** Pandas
+- **Development Environment:** Jupyter Notebook / Google Colab
 
-## Repository Structure
+## Implementation Workflow
 
-```text
-Abstractive-Summarizer/
-│
-├── Abstractive_Summarizer!!.ipynb
-└── README.md
-```
+1. Load the CNN/DailyMail and XSum datasets.
+2. Preprocess and select article samples.
+3. Generate summaries using BART.
+4. Generate questions from summary sentences using ProphetNet.
+5. Run question-answering inference using BERT against both source and summary contexts.
+6. Compare extracted answers and apply the implemented conditional refinement logic.
+7. Perform named-entity extraction and overlap analysis.
+8. Examine the generated and refined summaries.
 
 ## Getting Started
 
-### Prerequisites
-
-- Python environment compatible with the notebook dependencies.
-- Jupyter Notebook or Google Colab.
-- Internet connectivity for downloading pretrained models and datasets.
-- Sufficient system memory to load the transformer models.
-
-### Running the Project
-
-**1. Clone the repository**
+### Clone the Repository
 
 ```bash
 git clone https://github.com/putrareddy/Abstractive-Summarizer.git
 cd Abstractive-Summarizer
 ```
 
-**2. Open the Jupyter Notebook**
+### Set Up the Environment
+
+Create and activate a Python virtual environment:
 
 ```bash
-jupyter notebook "Abstractive_Summarizer!!.ipynb"
+python -m venv venv
 ```
 
-Alternatively, upload the notebook to Google Colab.
+On macOS/Linux:
 
-**3. Execute the notebook**
+```bash
+source venv/bin/activate
+```
 
-Run the notebook cells sequentially to:
+On Windows:
 
-- Load the pretrained models.
-- Load and process the datasets.
-- Generate abstractive summaries.
-- Generate verification questions.
-- Extract and compare answers.
-- Perform named-entity analysis.
-- Inspect the refined summaries.
+```bash
+venv\Scripts\activate
+```
 
-**Note:** The notebook reflects the original development environment. Depending on the installed library versions, some dependencies or pretrained model interfaces may require compatibility adjustments.
+Install the required libraries:
+
+```bash
+pip install torch tensorflow transformers datasets nltk spacy pandas
+```
+
+Download the spaCy English model:
+
+```bash
+python -m spacy download en_core_web_sm
+```
+
+### Run the Project
+
+Open the Jupyter notebook included in the repository:
+
+```bash
+jupyter notebook
+```
+
+Run the notebook cells sequentially to load the datasets, generate summaries, perform question-answer comparisons, and examine the resulting outputs.
+
+The pre-trained transformer checkpoints are downloaded through the Hugging Face Transformers library when required.
 
 ## Evaluation and Limitations
 
-The implementation includes an exploratory entity-overlap calculation and qualitative inspection of generated summaries and extracted answers.
+This implementation is an exploratory proof of concept rather than a benchmarked factuality-detection system.
 
-The current experiment processes 10 samples from each dataset. The entity-overlap calculation provides an indication of entity consistency but does not independently establish factual correctness.
+The experiments demonstrate how summarization, question generation, question answering, and named-entity analysis can be combined in a single pipeline.
 
-The question-answer comparison mechanism is also heuristic. Differences in extracted answers can indicate potential inconsistencies, but they do not necessarily establish that a generated statement is factually incorrect.
+The current implementation has several limitations:
 
-Further evaluation would benefit from:
+- Experiments are limited to the first 10 samples from each dataset.
+- Answer matching is a heuristic and may not capture semantic equivalence or contextual differences.
+- Question-answering models can produce incorrect or incomplete answers.
+- Named-entity overlap does not establish whether a statement is factually supported.
+- No formal benchmark results using ROUGE, BERTScore, or established factual-consistency metrics are reported.
 
-- Larger evaluation samples.
-- ROUGE and BERTScore for summarization quality.
-- Dedicated factual consistency benchmarks.
-- Comparison against summaries generated without the verification stage.
-- More robust entity alignment and answer-matching strategies.
+These limitations leave scope for more systematic evaluation and improvement.
 
-## Future Enhancements
+## Potential Future Improvements
 
-- Expand evaluation across larger portions of CNN/DailyMail and XSum.
-- Integrate established summarization and factuality evaluation metrics.
-- Improve answer alignment and entity-resolution mechanisms.
-- Explore more robust factual consistency verification techniques.
-- Evaluate the impact of verification and correction on summary quality.
-- Investigate alternative transformer architectures for summarization and question generation.
+- Evaluate summarization quality using ROUGE and BERTScore.
+- Incorporate established factual-consistency evaluation methods.
+- Improve semantic answer comparison beyond direct answer matching.
+- Expand experiments to larger dataset samples.
+- Investigate more robust methods for identifying and correcting unsupported claims.
+- Compare different summarization and question-generation models.
 
-## Acknowledgements
+## Author
 
-This project was independently developed for the **L&T Techgium Hackathon 2021**, where it achieved Top 100 finalist recognition among more than 3,500 participating teams.
+**Sabbella Sai Surya Putra Reddy**
 
-The implementation uses pretrained transformer models and publicly available datasets from the Hugging Face ecosystem.
+- GitHub: [putrareddy](https://github.com/putrareddy)
+- Project Repository: [Abstractive-Summarizer](https://github.com/putrareddy/Abstractive-Summarizer)
+- LinkedIn: [Profile](https://www.linkedin.com/in/putra-reddy/)
 
 ---
 
-**Author:** Sabbella Sai Surya Putra Reddy
-
-**GitHub:** https://github.com/putrareddy
+*An independent NLP proof of concept exploring the integration of transformer-based summarization, question generation, and question answering for summary consistency analysis.*
